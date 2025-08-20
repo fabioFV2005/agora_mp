@@ -1,0 +1,3 @@
+... instalar libreria ....
+
+pip install agora-token-builder

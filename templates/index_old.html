@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NutriKinesis - VideoLlamada con AI Landmarks</title>
+    <!-- Agora SDK -->
+    <script src="https://download.agora.io/sdk/release/AgoraRTC_N.js"></script>
+    <!-- Socket.IO -->
+    <script src="https://cdn.socket.io/4.7.3/socket.io.min.js"></script>
+    <!-- Font Awesome para iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Variables CSS para tema moderno */
+        :root {
+            --primary-color: #667eea;
+            --primary-dark: #5a67d8;
+            --secondary-color: #f093fb;
+            --accent-color: #4facfe;
+            --success-color: #48bb78;
+            --danger-color: #f56565;
+            --warning-color: #ed8936;
+            --dark-bg: #1a202c;
+            --light-bg: #f7fafc;
+            --text-primary: #2d3748;
+            --text-secondary: #718096;
+            --border-color: #e2e8f0;
+            --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        /* Header moderno */
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            font-weight: 300;
+        }
+
+        /* Panel de control moderno */
+        .controls {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-success {
+            background: var(--success-color);
+            color: white;
+        }
+
+        .btn-success:hover:not(:disabled) {
+            background: #38a169;
+            transform: translateY(-2px);
+        }
+
+        .btn-danger {
+            background: var(--danger-color);
+            color: white;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: #e53e3e;
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Status indicators */
+        .status-panel {
+            background: rgba(255,255,255,0.95);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow);
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        .status-item {
+            text-align: center;
+            padding: 15px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #f8fafc, #e2e8f0);
+        }
+
+        .status-item.active {
+            background: linear-gradient(135deg, var(--success-color), #38a169);
+            color: white;
+        }
+
+        .status-item.processing {
+            background: linear-gradient(135deg, var(--warning-color), #dd6b20);
+            color: white;
+        }
+
+        /* Video container moderno */
+        .video-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .video-wrapper {
+            position: relative;
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: var(--shadow-lg);
+            transition: transform 0.3s ease;
+        }
+
+        .video-wrapper:hover {
+            transform: translateY(-5px);
+        }
+
+        .video-player {
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .video-player video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .video-player.local {
+            transform: scaleX(-1);
+        }
+
+        .video-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+        }
+
+        .video-info {
+            padding: 15px;
+            background: rgba(255,255,255,0.95);
+            color: var(--text-primary);
+        }
+
+        .video-info h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .landmarks-info {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .landmark-badge {
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        .landmark-badge.active {
+            background: var(--success-color);
+            color: white;
+        }
+
+        .landmark-badge.inactive {
+            background: var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        /* Canvas para landmarks */
+        .landmarks-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* Error y mensajes */
+        .alert {
+            padding: 15px 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: none;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .alert.error {
+            background: rgba(245, 101, 101, 0.1);
+            border: 1px solid var(--danger-color);
+            color: var(--danger-color);
+        }
+
+        .alert.success {
+            background: rgba(72, 187, 120, 0.1);
+            border: 1px solid var(--success-color);
+            color: var(--success-color);
+        }
+
+        .alert.info {
+            background: rgba(74, 172, 254, 0.1);
+            border: 1px solid var(--accent-color);
+            color: var(--accent-color);
+        }
+
+        /* Animaciones */
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .processing {
+            animation: pulse 2s infinite;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .controls-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .video-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Loading spinner */
+        .spinner {
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top: 3px solid white;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1><i class="fas fa-video"></i> NutriKinesis</h1>
+            <p>Videollamada con Reconocimiento de Landmarks AI</p>
+        </div>
+
+        <!-- Panel de status -->
+        <div class="status-panel">
+            <div class="status-item" id="connectionStatus">
+                <i class="fas fa-wifi"></i>
+                <div>Conexión</div>
+                <small>Desconectado</small>
+            </div>
+            <div class="status-item" id="mediaStatus">
+                <i class="fas fa-camera"></i>
+                <div>MediaPipe</div>
+                <small>Inactivo</small>
+            </div>
+            <div class="status-item" id="landmarksStatus">
+                <i class="fas fa-eye"></i>
+                <div>Landmarks</div>
+                <small>Sin detectar</small>
+            </div>
+            <div class="status-item" id="usersStatus">
+                <i class="fas fa-users"></i>
+                <div>Usuarios</div>
+                <small id="userCount">0</small>
+            </div>
+        </div>
+
+        <!-- Controles -->
+        <div class="controls">
+            <div class="controls-grid">
+                <button id="joinBtn" class="btn btn-primary">
+                    <i class="fas fa-video"></i>
+                    Unirse a la Llamada
+                </button>
+                <button id="leaveBtn" class="btn btn-danger" disabled>
+                    <i class="fas fa-phone-slash"></i>
+                    Salir de la Llamada
+                </button>
+                <button id="audioBtn" class="btn btn-success">
+                    <i class="fas fa-microphone"></i>
+                    Audio ON
+                </button>
+                <button id="videoBtn" class="btn btn-success">
+                    <i class="fas fa-video"></i>
+                    Video ON
+                </button>
+                <button id="landmarksBtn" class="btn btn-primary">
+                    <i class="fas fa-magic"></i>
+                    Landmarks OFF
+                </button>
+            </div>
+        </div>
+
+        <!-- Alertas -->
+        <div id="alertContainer"></div>
+
+        <!-- Contenedor de videos -->
+        <div id="video-grid" class="video-container">
+            <!-- Video local -->
+            <div class="video-wrapper">
+                <div id="localPlayer" class="video-player local">
+                    <div class="video-overlay">
+                        <i class="fas fa-user fa-3x"></i>
+                        <p>Tu Video</p>
+                        <small>Esperando cámara...</small>
+                    </div>
+                </div>
+                <canvas id="localLandmarks" class="landmarks-canvas"></canvas>
+                <div class="video-info">
+                    <h3>Tu Video (Local)</h3>
+                    <div class="landmarks-info">
+                        <span class="landmark-badge inactive" id="localFace">Cara</span>
+                        <span class="landmark-badge inactive" id="localHands">Manos</span>
+                        <span class="landmark-badge inactive" id="localPose">Pose</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * NutriKinesis - Videollamada con MediaPipe AI
+         * Integración profesional de Agora RTC + MediaPipe Landmarks
+         */
+
+        // Configuración de Agora
+        const appId = "4896e004ebb5470cb118fc3ece726720";
+        const channelName = "NutriKinesis";
+        let token = null;
+        let uid = Math.floor(Math.random() * 1000000);
+
+        // Variables globales de Agora
+        let client;
+        let localAudioTrack;
+        let localVideoTrack;
+        let isAudioMuted = false;
+        let isVideoMuted = false;
+        let landmarksEnabled = false;
+        const remoteUsers = {};
+
+        // Variables de MediaPipe
+        let socket;
+        let processingFrame = false;
+        let landmarksData = null;
+
+        // Elementos del DOM
+        const elements = {
+            joinBtn: document.getElementById('joinBtn'),
+            leaveBtn: document.getElementById('leaveBtn'),
+            audioBtn: document.getElementById('audioBtn'),
+            videoBtn: document.getElementById('videoBtn'),
+            landmarksBtn: document.getElementById('landmarksBtn'),
+            alertContainer: document.getElementById('alertContainer'),
+            videoGrid: document.getElementById('video-grid'),
+            connectionStatus: document.getElementById('connectionStatus'),
+            mediaStatus: document.getElementById('mediaStatus'),
+            landmarksStatus: document.getElementById('landmarksStatus'),
+            userCount: document.getElementById('userCount'),
+            localLandmarksCanvas: document.getElementById('localLandmarks'),
+            localFaceBadge: document.getElementById('localFace'),
+            localHandsBadge: document.getElementById('localHands'),
+            localPoseBadge: document.getElementById('localPose')
+        };
+
+        /**
+         * Función para mostrar alertas
+         */
+        function showAlert(message, type = 'info', duration = 5000) {
+            const alertId = 'alert_' + Date.now();
+            const alertHtml = `
+                <div id="${alertId}" class="alert ${type}" style="display: flex;">
+                    <i class="fas fa-${type === 'error' ? 'exclamation-triangle' : type === 'success' ? 'check-circle' : 'info-circle'}"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+            elements.alertContainer.insertAdjacentHTML('beforeend', alertHtml);
+            
+            if (duration > 0) {
+                setTimeout(() => {
+                    const alert = document.getElementById(alertId);
+                    if (alert) {
+                        alert.style.display = 'none';
+                        alert.remove();
+                    }
+                }, duration);
+            }
+        }
+
+        /**
+         * Actualizar status en la UI
+         */
+        function updateStatus(statusType, active, text) {
+            const statusElement = elements[statusType + 'Status'];
+            if (statusElement) {
+                statusElement.className = `status-item ${active ? 'active' : ''}`;
+                const small = statusElement.querySelector('small');
+                if (small) small.textContent = text;
+            }
+        }
+
+        /**
+         * Inicializar Socket.IO para MediaPipe
+         */
+        function initializeSocket() {
+            socket = io();
+
+            socket.on('connect', () => {
+                console.log('Conectado a MediaPipe servidor');
+                updateStatus('media', true, 'Conectado');
+                showAlert('Servidor MediaPipe conectado', 'success');
+            });
+
+            socket.on('disconnect', () => {
+                console.log('Desconectado del servidor MediaPipe');
+                updateStatus('media', false, 'Desconectado');
+                showAlert('Servidor MediaPipe desconectado', 'error');
+            });
+
+            socket.on('landmarks_result', (data) => {
+                handleLandmarksResult(data);
+            });
+
+            socket.on('error', (data) => {
+                console.error('Error MediaPipe:', data.message);
+                showAlert(`Error MediaPipe: ${data.message}`, 'error');
+            });
+        }
+
+        /**
+         * Manejar resultados de landmarks
+         */
+        function handleLandmarksResult(data) {
+            processingFrame = false;
+            landmarksData = data.landmarks;
+            
+            // Actualizar status de landmarks
+            const hasLandmarks = data.landmarks_detected;
+            updateStatus('landmarks', hasLandmarks, hasLandmarks ? 'Detectados' : 'Sin detectar');
+            
+            // Actualizar badges
+            updateLandmarksBadges(data.landmarks);
+            
+            // Dibujar landmarks en canvas si están habilitados
+            if (landmarksEnabled && hasLandmarks) {
+                drawLandmarksOnCanvas(data.landmarks);
+            }
+        }
+
+        /**
+         * Actualizar badges de landmarks
+         */
+        function updateLandmarksBadges(landmarks) {
+            elements.localFaceBadge.className = `landmark-badge ${landmarks.face ? 'active' : 'inactive'}`;
+            elements.localHandsBadge.className = `landmark-badge ${landmarks.hands ? 'active' : 'inactive'}`;
+            elements.localPoseBadge.className = `landmark-badge ${landmarks.pose ? 'active' : 'inactive'}`;
+        }
+
+        /**
+         * Dibujar landmarks en canvas
+         */
+        function drawLandmarksOnCanvas(landmarks) {
+            const canvas = elements.localLandmarksCanvas;
+            const ctx = canvas.getContext('2d');
+            
+            // Ajustar tamaño del canvas
+            const videoElement = document.querySelector('#localPlayer video');
+            if (!videoElement) return;
+            
+            canvas.width = videoElement.videoWidth || videoElement.clientWidth;
+            canvas.height = videoElement.videoHeight || videoElement.clientHeight;
+            
+            // Limpiar canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Dibujar landmarks de cara
+            if (landmarks.face && landmarks.face.length > 0) {
+                ctx.strokeStyle = '#00ff00';
+                ctx.lineWidth = 1;
+                landmarks.face[0].forEach((point, index) => {
+                    const x = point.x * canvas.width;
+                    const y = point.y * canvas.height;
+                    ctx.beginPath();
+                    ctx.arc(x, y, 1, 0, 2 * Math.PI);
+                    ctx.stroke();
+                });
+            }
+            
+            // Dibujar landmarks de manos
+            if (landmarks.hands && landmarks.hands.length > 0) {
+                ctx.strokeStyle = '#ff0000';
+                ctx.lineWidth = 2;
+                landmarks.hands.forEach(hand => {
+                    hand.forEach((point, index) => {
+                        const x = point.x * canvas.width;
+                        const y = point.y * canvas.height;
+                        ctx.beginPath();
+                        ctx.arc(x, y, 2, 0, 2 * Math.PI);
+                        ctx.stroke();
+                    });
+                });
+            }
+            
+            // Dibujar landmarks de pose
+            if (landmarks.pose && landmarks.pose.length > 0) {
+                ctx.strokeStyle = '#0000ff';
+                ctx.lineWidth = 3;
+                landmarks.pose.forEach((point, index) => {
+                    if (point.visibility > 0.5) {
+                        const x = point.x * canvas.width;
+                        const y = point.y * canvas.height;
+                        ctx.beginPath();
+                        ctx.arc(x, y, 3, 0, 2 * Math.PI);
+                        ctx.stroke();
+                    }
+                });
+            }
+        }
+
+        /**
+         * Capturar y enviar frame para procesamiento
+         */
+        function captureAndProcessFrame() {
+            if (processingFrame || !landmarksEnabled || !localVideoTrack) return;
+            
+            try {
+                const canvas = document.createElement('canvas');
+                const videoElement = document.querySelector('#localPlayer video');
+                
+                if (!videoElement || videoElement.videoWidth === 0) return;
+                
+                canvas.width = videoElement.videoWidth;
+                canvas.height = videoElement.videoHeight;
+                
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(videoElement, 0, 0);
+                
+                const imageData = canvas.toDataURL('image/jpeg', 0.8);
+                
+                processingFrame = true;
+                socket.emit('video_frame', {
+                    image: imageData,
+                    uid: uid
+                });
+                
+            } catch (error) {
+                console.error('Error capturando frame:', error);
+                processingFrame = false;
+            }
+        }
+
+        /**
+         * Obtener token de Agora
+         */
+        async function fetchToken() {
+            try {
+                const response = await fetch('/get_token', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        uid: uid,
+                        channel: channelName
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (!data.success) {
+                    throw new Error(data.error || 'Error obteniendo token');
+                }
+                
+                return data.token;
+            } catch (error) {
+                console.error('Error obteniendo token:', error);
+                showAlert('No se pudo obtener el token de Agora', 'error');
+                return null;
+            }
+        }
+
+        /**
+         * Crear reproductor de video remoto
+         */
+        function createRemotePlayerElement(uid) {
+            const playerDiv = document.createElement('div');
+            playerDiv.className = 'video-wrapper';
+            playerDiv.innerHTML = `
+                <div id="remote-${uid}" class="video-player">
+                    <div class="video-overlay">
+                        <i class="fas fa-user fa-2x"></i>
+                        <p>Usuario ${uid}</p>
+                    </div>
+                </div>
+                <canvas id="remoteLandmarks-${uid}" class="landmarks-canvas"></canvas>
+                <div class="video-info">
+                    <h3>Usuario ${uid}</h3>
+                    <div class="landmarks-info">
+                        <span class="landmark-badge inactive">Remoto</span>
+                    </div>
+                </div>
+            `;
+            elements.videoGrid.appendChild(playerDiv);
+            return playerDiv.querySelector(`#remote-${uid}`);
+        }
+
+        /**
+         * Configurar eventos del cliente Agora
+         */
+        function setupClientEvents() {
+            client.on('user-published', async (user, mediaType) => {
+                await client.subscribe(user, mediaType);
+
+                let remotePlayerEl = document.getElementById(`remote-${user.uid}`);
+                if (!remotePlayerEl) {
+                    remotePlayerEl = createRemotePlayerElement(user.uid);
+                }
+
+                if (mediaType === 'video') {
+                    user.videoTrack.play(remotePlayerEl);
+                    remoteUsers[user.uid] = user;
+                    updateUserCount();
+                }
+
+                if (mediaType === 'audio') {
+                    user.audioTrack.play();
+                }
+            });
+
+            client.on('user-unpublished', (user, mediaType) => {
+                if (mediaType === 'video') {
+                    const playerWrapper = document.querySelector(`#remote-${user.uid}`)?.parentElement;
+                    if (playerWrapper) playerWrapper.remove();
+                    delete remoteUsers[user.uid];
+                    updateUserCount();
+                }
+            });
+
+            client.on('user-left', (user) => {
+                const playerWrapper = document.querySelector(`#remote-${user.uid}`)?.parentElement;
+                if (playerWrapper) playerWrapper.remove();
+                delete remoteUsers[user.uid];
+                updateUserCount();
+            });
+        }
+
+        /**
+         * Actualizar contador de usuarios
+         */
+        function updateUserCount() {
+            const count = Object.keys(remoteUsers).length;
+            elements.userCount.textContent = count;
+            updateStatus('users', count > 0, count.toString());
+        }
+
+        /**
+         * Unirse a la llamada
+         */
+        async function joinCall() {
+            try {
+                showAlert('Conectando...', 'info');
+                
+                // Verificar compatibilidad
+                if (!navigator.mediaDevices?.getUserMedia) {
+                    throw new Error('Tu navegador no soporta getUserMedia');
+                }
+
+                // Obtener token
+                token = await fetchToken();
+                if (!token) return;
+
+                // Crear cliente Agora
+                client = AgoraRTC.createClient({
+                    mode: 'rtc',
+                    codec: 'vp8'
+                });
+
+                setupClientEvents();
+
+                // Unirse al canal
+                await client.join(appId, channelName, token, uid);
+                updateStatus('connection', true, 'Conectado');
+
+                // Crear tracks locales
+                [localAudioTrack, localVideoTrack] = await Promise.all([
+                    AgoraRTC.createMicrophoneAudioTrack(),
+                    AgoraRTC.createCameraVideoTrack()
+                ]);
+
+                // Reproducir video local
+                localVideoTrack.play('localPlayer');
+                
+                // Eliminar overlay
+                const overlay = document.querySelector('#localPlayer .video-overlay');
+                if (overlay) overlay.style.display = 'none';
+
+                // Publicar tracks
+                await client.publish([localAudioTrack, localVideoTrack]);
+
+                // Actualizar UI
+                elements.joinBtn.disabled = true;
+                elements.leaveBtn.disabled = false;
+
+                showAlert('Conectado exitosamente a la videollamada', 'success');
+                
+            } catch (error) {
+                console.error('Error joining call:', error);
+                showAlert(`Error al unirse: ${error.message}`, 'error');
+                updateStatus('connection', false, 'Error');
+            }
+        }
+
+        /**
+         * Salir de la llamada
+         */
+        async function leaveCall() {
+            try {
+                // Detener procesamiento de landmarks
+                landmarksEnabled = false;
+                elements.landmarksBtn.innerHTML = '<i class="fas fa-magic"></i> Landmarks OFF';
+                
+                // Detener tracks locales
+                localAudioTrack?.close();
+                localVideoTrack?.close();
+
+                // Limpiar canvas
+                const ctx = elements.localLandmarksCanvas.getContext('2d');
+                ctx.clearRect(0, 0, elements.localLandmarksCanvas.width, elements.localLandmarksCanvas.height);
+
+                // Dejar el canal
+                await client?.leave();
+
+                // Limpiar reproductores remotos
+                const remoteElements = document.querySelectorAll('.video-wrapper:not(:first-child)');
+                remoteElements.forEach(el => el.remove());
+
+                // Actualizar UI
+                elements.joinBtn.disabled = false;
+                elements.leaveBtn.disabled = true;
+                
+                // Mostrar overlay
+                const overlay = document.querySelector('#localPlayer .video-overlay');
+                if (overlay) overlay.style.display = 'flex';
+
+                updateStatus('connection', false, 'Desconectado');
+                updateUserCount();
+                showAlert('Has salido de la videollamada', 'info');
+                
+            } catch (error) {
+                console.error('Error leaving call:', error);
+                showAlert(`Error al salir: ${error.message}`, 'error');
+            }
+        }
+
+        /**
+         * Alternar audio
+         */
+        function toggleAudio() {
+            if (localAudioTrack) {
+                isAudioMuted = !isAudioMuted;
+                localAudioTrack.setEnabled(!isAudioMuted);
+                elements.audioBtn.innerHTML = `
+                    <i class="fas fa-microphone${isAudioMuted ? '-slash' : ''}"></i>
+                    Audio ${isAudioMuted ? 'OFF' : 'ON'}
+                `;
+                elements.audioBtn.className = `btn ${isAudioMuted ? 'btn-danger' : 'btn-success'}`;
+            }
+        }
+
+        /**
+         * Alternar video
+         */
+        function toggleVideo() {
+            if (localVideoTrack) {
+                isVideoMuted = !isVideoMuted;
+                localVideoTrack.setEnabled(!isVideoMuted);
+                elements.videoBtn.innerHTML = `
+                    <i class="fas fa-video${isVideoMuted ? '-slash' : ''}"></i>
+                    Video ${isVideoMuted ? 'OFF' : 'ON'}
+                `;
+                elements.videoBtn.className = `btn ${isVideoMuted ? 'btn-danger' : 'btn-success'}`;
+            }
+        }
+
+        /**
+         * Alternar landmarks
+         */
+        function toggleLandmarks() {
+            landmarksEnabled = !landmarksEnabled;
+            elements.landmarksBtn.innerHTML = `
+                <i class="fas fa-magic"></i>
+                Landmarks ${landmarksEnabled ? 'ON' : 'OFF'}
+            `;
+            elements.landmarksBtn.className = `btn ${landmarksEnabled ? 'btn-success' : 'btn-primary'}`;
+            
+            if (landmarksEnabled) {
+                showAlert('Reconocimiento de landmarks activado', 'success');
+                startLandmarksProcessing();
+            } else {
+                showAlert('Reconocimiento de landmarks desactivado', 'info');
+                // Limpiar canvas
+                const ctx = elements.localLandmarksCanvas.getContext('2d');
+                ctx.clearRect(0, 0, elements.localLandmarksCanvas.width, elements.localLandmarksCanvas.height);
+                updateLandmarksBadges({ face: null, hands: null, pose: null });
+            }
+        }
+
+        /**
+         * Iniciar procesamiento de landmarks
+         */
+        function startLandmarksProcessing() {
+            if (landmarksEnabled && localVideoTrack) {
+                captureAndProcessFrame();
+                // Procesar cada 100ms (10 FPS)
+                setTimeout(startLandmarksProcessing, 100);
+            }
+        }
+
+        /**
+         * Inicialización
+         */
+        function initialize() {
+            // Configurar event listeners
+            elements.joinBtn.addEventListener('click', joinCall);
+            elements.leaveBtn.addEventListener('click', leaveCall);
+            elements.audioBtn.addEventListener('click', toggleAudio);
+            elements.videoBtn.addEventListener('click', toggleVideo);
+            elements.landmarksBtn.addEventListener('click', toggleLandmarks);
+
+            // Inicializar Socket.IO
+            initializeSocket();
+
+            // Limpiar al cerrar ventana
+            window.addEventListener('beforeunload', leaveCall);
+
+            showAlert('Sistema inicializado correctamente', 'success');
+        }
+
+        // Inicializar cuando el DOM esté listo
+        document.addEventListener('DOMContentLoaded', initialize);
+    </script>
+</body>
+</html>
